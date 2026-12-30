@@ -29,9 +29,15 @@ html,body{height:100%;background:var(--night);overflow:hidden;overscroll-behavio
 #btns{display:flex;gap:8px;pointer-events:auto}
 #btns button{width:44px;height:44px;border:0;border-radius:10px;background:#0008;color:var(--bone);display:grid;place-items:center}
 #btns svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-#meter{position:fixed;left:50%;bottom:calc(var(--sb) + 14px);transform:translateX(-50%);width:min(300px,76vw);pointer-events:none;text-align:center;font-weight:800;font-size:16px}
+#moves{position:fixed;left:12px;right:12px;bottom:calc(var(--sb) + 10px);display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:460px;margin-inline:auto}
+#moves button{position:relative;overflow:hidden;height:62px;border:2px solid #f6efe055;border-radius:12px;background:#16122bd9;color:var(--bone);font-family:inherit;font-weight:800;font-size:18px;line-height:1;padding:0 2px;touch-action:none}
+#moves button::before{content:"";position:absolute;inset:0;background:#f6efe033;transform-origin:left;transform:scaleX(var(--cd,0))}
+#moves button.off{color:#b9b0d0;border-color:#f6efe022}
+#moves button:active{background:#443873}
+#moves #bSmash{border-color:var(--hot)}
+#meter{position:fixed;left:50%;bottom:calc(var(--sb) + 82px);transform:translateX(-50%);width:min(300px,76vw);pointer-events:none;text-align:center;font-weight:800;font-size:16px}
 #meter div{display:flex;gap:6px;margin-top:4px}
-#meter i{flex:1;height:14px;background:#0009;transform:skewX(-14deg);overflow:hidden}
+#meter i{flex:1;height:10px;background:#0009;transform:skewX(-14deg);overflow:hidden}
 #meter i::after{content:"";display:block;height:100%;width:calc(var(--f,0)*100%);background:var(--gold)}
 #meter i.full::after{background:var(--hot)}
 #call{position:fixed;left:0;right:0;top:27%;text-align:center;pointer-events:none;font-weight:900;font-size:clamp(38px,13vw,72px);line-height:.95;text-shadow:0 4px 0 #0009}
@@ -39,7 +45,7 @@ html,body{height:100%;background:var(--night);overflow:hidden;overscroll-behavio
 #call.pop{animation:pop .28s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{from{transform:scale(1.7);opacity:0}}
 .panel{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;
- padding:calc(var(--st) + 20px) 24px calc(var(--sb) + 26px);background:linear-gradient(#16122b00 22%,#16122bf2 58%)}
+ padding:calc(var(--st) + 20px) 24px calc(var(--sb) + 26px);background:linear-gradient(#16122b00 8%,#16122bf2 46%)}
 .panel>*{width:100%;max-width:420px;margin-inline:auto}
 h1,h2{font-weight:900;line-height:.86;font-size:clamp(56px,19vw,96px);letter-spacing:-.02em}
 h1 em{font-style:normal;color:var(--hot)}
@@ -69,17 +75,22 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
     <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
   </div>
 </div>
-<div id="meter" hidden>Smash<div><i></i><i></i><i></i></div></div>
+<div id="meter" hidden aria-label="Smash meter"><div><i></i><i></i><i></i></div></div>
+<div id="moves" hidden>
+  <button id="bStiff">Stiff arm</button><button id="bHurdle">Hurdle</button><button id="bSmash">Smash</button><button id="bDive">Dive</button>
+</div>
 <div id="call" aria-live="polite"></div>
 
 <section class="panel" id="title">
   <h1>Notorious<br><em>Smash 27</em></h1>
   <dl class="how">
     <dt>Drag</dt><dd>cut left and right</dd>
-    <dt>Flick up or tap</dt><dd>smash through a tackler</dd>
-    <dt>Dodge a dive</dt><dd>refills your smash meter</dd>
+    <dt>Hurdle</dt><dd>leap a diver (or flick up)</dd>
+    <dt>Stiff arm</dt><dd>shove off a smaller tackler</dd>
+    <dt>Smash</dt><dd>flatten anyone (or tap)</dd>
+    <dt>Dive</dt><dd>lunge ahead (or flick down)</dd>
   </dl>
-  <p>Four downs to get ten yards. Score, and a meaner team lines up.</p>
+  <p>Dodges and hurdles refill the smash meter. Four downs to get ten yards.</p>
   <button id="play">Kick off</button>
   <p class="dim" id="install" hidden>Want it on your Home Screen? In Safari tap Share, then Add to Home Screen.</p>
 </section>
@@ -159,6 +170,8 @@ const sfx = {
   tackle() { burst(1400, .35, .8); tone(100, 34, .35, .7); },
   whistle() { tone(2350, 2250, .28, .1, 'square', .25); },
   juke() { tone(520, 980, .1, .16, 'triangle'); },
+  hop() { tone(260, 620, .2, .2, 'triangle'); },
+  shove() { burst(2200, .16, .7); tone(210, 90, .14, .5); },
   dash() { burst(5000, .18, .22); },
   td() { [392, 523, 659, 784].forEach((f, i) => tone(f, f, .3, .2, 'square', i * .11)); roar(.35, 2); },
   over() { tone(330, 160, .7, .22, 'sawtooth'); }
@@ -176,7 +189,7 @@ function newGame() {
 }
 const team = () => TEAMS[g.level % TEAMS.length];
 function setup() {
-  run = { x: 0, tx: 0, y: g.los - 4, vy: 0, smash: 0, lean: 0, fall: 0, slow: 0, phase: 0 };
+  run = { x: 0, tx: 0, y: g.los - 4, vy: 0, smash: 0, lean: 0, fall: 0, slow: 0, phase: 0, air: 0, hurdleCd: 0, stiff: 0, stiffCd: 0, side: 1, dove: 0, prone: 0 };
   defs = []; crew = []; bits = []; tags = [];
   const L = g.level;
   const front = L > 4 ? 5 : L > 0 ? 4 : 3;
@@ -214,11 +227,30 @@ function hud() {
   [...$('meter').querySelectorAll('i')].forEach((e, i) => {
     const f = clamp(g.charge - i, 0, 1); e.style.setProperty('--f', f); e.classList.toggle('full', f >= .999);
   });
+  for (const [id, cd] of [['bHurdle', run.hurdleCd / HURDLE_CD], ['bStiff', run.stiffCd / STIFF_CD], ['bSmash', g.charge < .999 ? .001 : 0]]) {
+    $(id).style.setProperty('--cd', cd); $(id).classList.toggle('off', cd > 0);
+  }
 }
+const AIR = .62, STIFF = .5, HURDLE_CD = 1.3, STIFF_CD = 2.4;
+const busy = () => state !== 'live' || run.air > 0 || run.dove > 0;
+function hurdle() {
+  if (busy() || run.hurdleCd > 0 || run.smash > 0) return;
+  run.air = AIR; run.hurdleCd = HURDLE_CD; run.stiff = 0; for (const d of defs) d.wise = undefined; sfx.hop();
+}
+function stiffArm() {
+  if (busy() || run.stiffCd > 0 || run.smash > 0) return;
+  let m = null, md = 9; for (const d of defs) if (!d.down && !d.held && d.y > run.y - 1) { const q = Math.hypot(d.x - run.x, d.y - run.y); if (q < md) { md = q; m = d; } }
+  run.side = m && m.x < run.x ? -1 : 1; run.stiff = STIFF; run.stiffCd = STIFF_CD; sfx.dash();
+}
+function dive() {
+  if (busy()) return;
+  run.dove = .4; run.smash = run.stiff = 0; sfx.dash();
+}
+const height = () => run.air > 0 ? Math.sin((1 - run.air / AIR) * Math.PI) * 1.7 : run.dove > 0 ? Math.sin((1 - run.dove / .4) * Math.PI) * .6 : 0;
 function smash() {
-  if (state !== 'live' || run.smash > 0) return;
+  if (busy() || run.smash > 0) return;
   if (g.charge < .999) { tag('Meter empty', run.x, run.y, '#f6efe0'); return; }
-  g.charge -= 1; run.smash = .55; sfx.dash();
+  g.charge -= 1; run.smash = .55; run.stiff = 0; sfx.dash();
 }
 function snap() { say(''); setState('live'); sfx.hut(); }
 function tag(txt, x, y, col) { tags.push({ txt, x, y, col, t: 0 }); }
@@ -228,16 +260,17 @@ function spray(x, y, col, n) {
 function endPlay(kind) {
   const gain = clamp(run.y, 0, 100) - g.los;
   g.yards += Math.round(gain); if (gain > 0) g.score += Math.round(gain) * 10;
+  if (run.dove > 0) run.prone = 1;
   if (kind === 'td') {
     g.td++; g.score += 700; setState('td'); say('Touchdown', '+700'); sfx.td();
     for (let i = 0; i < 6; i++) spray(run.x + rnd(-5, 5), run.y + rnd(0, 6), ['#ffc53d', '#ff4d2e', '#f6efe0'][i % 3], 12);
   } else {
-    run.fall = .01; shake = 1; hitStop = .07; sfx.tackle(); sfx.whistle(); setState('dead');
+    if (run.prone) { shake = .35; burst(900, .2, .5); } else { run.fall = .01; run.air = 0; shake = 1; hitStop = .07; sfx.tackle(); } sfx.whistle(); setState('dead');
     g.los = clamp(Math.round(run.y), 1, 99);
     const y = Math.round(gain), txt = (y > 0 ? '+' : '') + y + (Math.abs(y) === 1 ? ' yard' : ' yards');
     if (run.y >= g.first) { g.down = 1; g.first = Math.min(100, g.los + 10); say('First down', txt); roar(.14, .7); }
     else if (g.down === 4) { g.lost = true; say('Stopped', txt); }
-    else { g.down++; say(y > 0 ? 'Tackled' : 'Stuffed', txt); }
+    else { g.down++; say(run.prone ? 'Down' : y > 0 ? 'Tackled' : 'Stuffed', txt); }
   }
   hud();
 }
@@ -252,7 +285,7 @@ function gameOver() {
   $('overHead').textContent = rec ? 'New best' : 'Turnover';
   $('overText').textContent = s.toLocaleString() + ' points. ' + (rec ? 'The ' : 'Best is ' + best.toLocaleString() + '. The ') + team().name + ' stopped you.';
   $('sTd').textContent = g.td; $('sYd').textContent = g.yards; $('sSm').textContent = g.smashes;
-  $('over').hidden = false; $('hud').hidden = $('meter').hidden = true;
+  $('over').hidden = false; $('hud').hidden = $('meter').hidden = $('moves').hidden = true;
 }
 
 /* ---------- simulation ---------- */
@@ -273,12 +306,15 @@ function step(dt) {
   if (state === 'live' || state === 'td') {
     const ease = state === 'td' ? Math.max(0, 1 - stateT * 1.1) : 1;
     run.smash = Math.max(0, run.smash - dt); run.slow = Math.max(0, run.slow - dt);
-    const want = (run.smash > 0 ? 13 : run.slow > 0 ? 5.5 : Math.abs(run.x) > HALF - 1.6 ? 6.6 : 8.8) * ease;
-    run.vy += clamp(want - run.vy, -40 * dt, (run.smash > 0 ? 60 : 18) * dt);
+    run.air = Math.max(0, run.air - dt); run.stiff = Math.max(0, run.stiff - dt);
+    run.hurdleCd = Math.max(0, run.hurdleCd - dt); run.stiffCd = Math.max(0, run.stiffCd - dt);
+    if (run.dove > 0 && state === 'live') { run.dove -= dt; if (run.dove <= 0) { run.dove = .001; run.y = Math.max(run.y, 0); return endPlay(run.y >= 100 ? 'td' : 'dive'); } }
+    const want = (run.smash > 0 || run.dove > 0 ? 13 : run.stiff > 0 ? 7.8 : run.slow > 0 ? 5.5 : Math.abs(run.x) > HALF - 1.6 ? 6.6 : 8.8) * ease;
+    run.vy += clamp(want - run.vy, -40 * dt, (run.smash > 0 || run.dove > 0 ? 60 : 18) * dt);
     run.y += run.vy * dt;
-    const vx = clamp((run.tx - run.x) * 16, -14, 14) * ease; run.x = clamp(run.x + vx * dt, -HALF + .8, HALF - .8);
+    const vx = clamp((run.tx - run.x) * 16, -14, 14) * ease * (run.dove > 0 || run.prone ? .1 : run.air > 0 ? .5 : 1); run.x = clamp(run.x + vx * dt, -HALF + .8, HALF - .8);
     run.vx = vx; run.lean += (vx / 14 - run.lean) * Math.min(1, dt * 14); run.phase += (run.vy + Math.abs(vx) * .3) * dt * 1.7;
-    if (Math.random() < dt * 14) bits.push({ x: run.x, y: run.y - .3, h: .1, vx: rnd(-2, 2), vy: -3, vh: rnd(1, 4), t: .35, col: '#3d8a5d', s: .14 });
+    if (Math.random() < dt * 14 && !height()) bits.push({ x: run.x, y: run.y - .3, h: .1, vx: rnd(-2, 2), vy: -3, vh: rnd(1, 4), t: .35, col: '#3d8a5d', s: .14 });
   } else if (run.fall) run.fall = Math.min(1, run.fall + dt * 5);
 
   // blockers
@@ -309,7 +345,8 @@ function step(dt) {
       const awake = -dy < 26, pin = Math.abs(run.x) > HALF - 2.5 ? 1.3 : 1;
       if (awake) chase(d, run.x, run.y + (dy < 0 ? run.vy * lead * .5 : .5), dy > .5 ? Math.min(d.sp * 1.12, 8.5) : d.sp * pin, d.kind === 'big' ? 15 : 22 + g.level * 2, dt);
       else d.phase += dt * 2;
-      if (dist < 3.3 && dy < .8) {
+      if (run.air > 0 && d.wise === undefined) d.wise = d.kind === 'big' || Math.random() < Math.min(.6, .25 + g.level * .05);
+      if (dist < 3.3 && dy < .8 && !(run.air > 0 && d.wise)) {
         const ds = 8.4 + g.level * .6; const aim = dx + (run.vx || 0) * Math.min(.16, .05 + g.level * .015); d.vx = clamp(aim / dist, -1.1, 1.1) * ds; d.vy = (dy + 1) / dist * ds * .6; d.dive = .42 + Math.min(.12, g.level * .015);
       }
       
@@ -334,6 +371,15 @@ function hit(d) {
   if (state !== 'live') return false;
   const r = .95 * d.size;
   if (Math.abs(run.x - d.x) > r || Math.abs(run.y - d.y) > .9) return false;
+  if (run.air > 0 && (d.dive > 0 || d.held)) {
+    if (!d.spun && !d.held) { d.spun = 1; g.score += 75; g.charge = Math.min(3, g.charge + .25); tag('Hurdle +75', d.x, d.y, '#8fd0ff'); roar(.12, .4); }
+    return false;
+  }
+  if (run.stiff > 0 && !d.held && d.kind !== 'big') {
+    const k = d.x < run.x ? -1 : 1; run.side = k; run.stiff = Math.min(run.stiff, .16);
+    d.down = 1; d.dive = 0; d.spun = 1; d.vx = k * 11; d.vy = 5; g.score += 75;
+    tag('Stiff arm +75', d.x, d.y, '#b8f28a'); spray(d.x, d.y, team().jersey, 6); shake = .4; sfx.shove(); return false;
+  }
   if (run.smash > 0) {
     d.down = 1; d.held = 0; d.dive = 0; d.spun = 1; d.vx = (d.x - run.x) * 6 + rnd(-6, 6); d.vy = 15; g.smashes++;
     run.smash = Math.max(run.smash, .2);
@@ -341,7 +387,9 @@ function hit(d) {
     spray(d.x, d.y, '#f6efe0', 10); spray(d.x, d.y, team().jersey, 8); shake = .8; hitStop = .06; sfx.smash(); return false;
   }
   if (d.held) { run.slow = .25; return false; }
-  d.down = 1; d.fall = .3; spray(run.x, run.y, '#3d8a5d', 12); endPlay('tackle'); return true;
+  d.down = 1; d.fall = .3; spray(run.x, run.y, '#3d8a5d', 12);
+  if (run.dove > 0) run.y += .8;   // a dive falls forward through contact
+  endPlay(run.y >= 100 ? 'td' : 'tackle'); return true;
 }
 function camera(dt) {
   cam.x += (run.x * .72 - cam.x) * Math.min(1, dt * 7);
@@ -409,6 +457,8 @@ function player(o, kit, back, opt = {}) {
   const s = F / z * 3.3 * (o.size || 1) / 100, x = px(o.x, z), y = py(z);
   c.save(); c.translate(x, y); c.scale(s, s);
   c.fillStyle = '#0005'; c.beginPath(); c.ellipse(0, 0, o.fall ? 52 : 32, 10, 0, 0, 7); c.fill();
+  if (opt.lift) c.translate(0, -opt.lift * 30);
+  if (opt.prone) c.scale(1.06, .5);
   const f = o.fall || 0, dir = opt.dir || 1;
   if (f) { c.translate(0, -14 * f); c.rotate(dir * f * 1.45); c.translate(0, 14 * f); }
   else if (o.dive > 0) c.rotate(clamp(o.vx * .09, -.8, .8));
@@ -416,9 +466,15 @@ function player(o, kit, back, opt = {}) {
   const p = o.phase, sw = f ? .3 : opt.still ? .15 : 1, a = Math.sin(p) * sw, b = -a, bob = f ? 0 : Math.abs(Math.cos(p)) * 4 * sw;
   if (opt.smash) { c.shadowColor = '#ff4d2e'; c.shadowBlur = 24; }
   const leg = (sx, k) => { const lift = Math.max(0, k) * 17; limb(sx, -40, sx * 1.2 + k * 3, -21 - lift * .7, sx * 1.1, -4 - lift, 14, kit.pants); limb(sx * 1.1, -9 - lift, sx * 1.1, -4 - lift, sx * 1.35, -3 - lift, 12, '#1a1626'); };
-  leg(-11, a); leg(11, b);
+  if (opt.hurdle) { limb(-11, -40, -27, -36, -22, -16, 14, kit.pants); limb(-22, -20, -22, -16, -19, -13, 12, '#1a1626'); limb(11, -40, 24, -46, 27, -27, 14, kit.pants); limb(27, -31, 27, -27, 31, -26, 12, '#1a1626'); }
+  else { leg(-11, a); leg(11, b); }
   c.translate(0, -bob);
-  if (o.dive > 0 || opt.block) { limb(-26, -72, -34, -84, -22, -98, 12, kit.jersey); limb(26, -72, 34, -84, 22, -98, 12, kit.jersey); }
+  if (opt.stiff) {
+    const k = opt.stiff; limb(27 * k, -74, 48 * k, -78, 66 * k, -82, 13, kit.jersey); c.fillStyle = '#f6efe0'; c.beginPath(); c.arc(70 * k, -83, 8, 0, 7); c.fill();
+    limb(-27 * k, -72, -35 * k, -57, -24 * k, -50, 12, kit.jersey); c.fillStyle = '#8a4a24'; c.beginPath(); c.ellipse(-26 * k, -56, 9, 14, .4, 0, 7); c.fill();
+  } else if (opt.prone) {
+    limb(-26, -74, -26, -100, -10, -124, 12, kit.jersey); limb(26, -74, 26, -100, 10, -124, 12, kit.jersey); c.fillStyle = '#8a4a24'; c.beginPath(); c.ellipse(0, -130, 10, 17, 0, 0, 7); c.fill();
+  } else if (o.dive > 0 || opt.block) { limb(-26, -72, -34, -84, -22, -98, 12, kit.jersey); limb(26, -72, 34, -84, 22, -98, 12, kit.jersey); }
   else {
     limb(-27, -72, -36, -56 + a * 6, -30 + a * 5, -44 + a * 12, 12, kit.jersey);
     if (opt.ball) { limb(27, -72, 35, -57, 24, -50, 12, kit.jersey); c.fillStyle = '#8a4a24'; c.save(); c.translate(26, -56); c.rotate(-1.1); c.beginPath(); c.ellipse(0, 0, 14, 8.5, 0, 0, 7); c.fill(); c.fillStyle = '#f6efe0'; c.fillRect(-5, -1.4, 10, 2.8); c.restore(); }
@@ -440,7 +496,7 @@ function draw() {
     ...crew.map(o => [o.y, () => player(o, HOME, true, { block: !!o.foe, still: state === 'ready' })])];
   if (run) list.push([run.y - .01, () => {
     if (run.smash > 0 && !calm) { const z = Z(run.y); c.strokeStyle = '#ffc53d99'; c.lineWidth = 3; for (let i = 0; i < 7; i++) { const x = px(run.x + rnd(-1.6, 1.6), z), y = py(z) - rnd(0, S * 3); c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + rnd(30, 80)); c.stroke(); } }
-    player(run, HOME, true, { ball: true, lean: run.lean, smash: run.smash > 0, still: state === 'ready' });
+    player(run, HOME, true, { ball: true, lean: run.lean, smash: run.smash > 0, still: state === 'ready' || run.prone, lift: height(), hurdle: run.air > 0, stiff: run.stiff > 0 ? run.side : 0, prone: run.dove > 0 || run.prone });
   }]);
   list.sort((a, b) => b[0] - a[0]).forEach(e => e[1]());
   for (const b of bits) { const z = Z(b.y); if (z < 3.6) continue; const k = F / z; c.fillStyle = b.col; c.fillRect(px(b.x, z), py(z) - b.h * k, b.s * k, b.s * k); }
@@ -456,7 +512,7 @@ let ptr = null;
 cv.addEventListener('pointerdown', e => {
   initAudio();
   if (ptr) { smash(); return; }        // second finger = instant smash
-  ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, fy: e.clientY, ft: e.timeStamp, live: state === 'live', used: false };
+  ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, fy: e.clientY, fx: e.clientX, ft: e.timeStamp, live: state === 'live', used: false };
   if (state === 'ready' && stateT > .15) snap();
   else if ((state === 'dead' && stateT > .7) || (state === 'td' && stateT > 1.2)) nextPlay();
 });
@@ -464,8 +520,12 @@ addEventListener('pointermove', e => {
   if (!ptr || e.pointerId !== ptr.id) return;
   if (state === 'live' || state === 'ready') run.tx = clamp(run.tx + (e.clientX - ptr.x) / S * 1.25, -HALF + .8, HALF - .8);
   ptr.x = e.clientX;
-  if (e.timeStamp - ptr.ft > 130 || e.clientY > ptr.fy) { ptr.fy = e.clientY; ptr.ft = e.timeStamp; ptr.flicked = false; }
-  else if (!ptr.flicked && ptr.fy - e.clientY > 34) { ptr.flicked = ptr.used = true; smash(); }
+  // quick vertical flicks: up = hurdle, down = dive. The lockout ignores the thumb's return stroke.
+  if (e.timeStamp - ptr.ft > 130) { ptr.fy = e.clientY; ptr.fx = e.clientX; ptr.ft = e.timeStamp; }
+  const dy = e.clientY - ptr.fy, flat = Math.abs(e.clientX - ptr.fx) > Math.abs(dy);
+  if (flat || state !== 'live' || e.timeStamp < (ptr.lock || 0)) return;
+  if (dy < -34) { ptr.used = true; ptr.lock = e.timeStamp + 600; hurdle(); }
+  else if (dy > 60) { ptr.used = true; ptr.lock = e.timeStamp + 600; dive(); }
 });
 const lift = e => {
   if (!ptr || e.pointerId !== ptr.id) return;
@@ -473,18 +533,21 @@ const lift = e => {
   ptr = null;
 };
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+for (const [id, fn] of [['bStiff', stiffArm], ['bHurdle', hurdle], ['bSmash', smash], ['bDive', dive]])
+  $(id).addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); if (state === 'ready' && stateT > .15) snap(); else fn(); });
 const keys = {};
 addEventListener('keydown', e => {
   if (e.repeat) return; keys[e.key] = true;
   if (e.key === 'p' || e.key === 'Escape') return state === 'paused' ? resume() : pause();
   if (e.target.tagName === 'BUTTON') return;
-  if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); initAudio(); if (state === 'ready') snap(); else if ((state === 'dead' && stateT > .7) || (state === 'td' && stateT > 1.2)) nextPlay(); else smash(); }
+  const mv = { ' ': smash, ArrowUp: hurdle, w: hurdle, ArrowDown: dive, s: dive, f: stiffArm }[e.key];
+  if (mv) { e.preventDefault(); initAudio(); if (state === 'ready') snap(); else if ((state === 'dead' && stateT > .7) || (state === 'td' && stateT > 1.2)) nextPlay(); else mv(); }
 });
 addEventListener('keyup', e => keys[e.key] = false);
 document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('gesturestart', e => e.preventDefault());
 
-function start() { initAudio(); for (const p of ['title', 'over', 'paused']) $(p).hidden = true; $('hud').hidden = $('meter').hidden = false; document.activeElement?.blur(); newGame(); }
+function start() { initAudio(); for (const p of ['title', 'over', 'paused']) $(p).hidden = true; $('hud').hidden = $('meter').hidden = $('moves').hidden = false; document.activeElement?.blur(); newGame(); }
 function pause() { if (!['live', 'ready', 'dead', 'td'].includes(state)) return; prev = [state, stateT]; state = 'paused'; ptr = null; $('call').hidden = true; $('paused').hidden = false; if (ac) ac.suspend(); }
 function resume() { [state, stateT] = prev; $('call').hidden = false; $('paused').hidden = true; document.activeElement?.blur(); initAudio(); }
 $('play').onclick = $('again').onclick = start; $('pause').onclick = pause; $('resume').onclick = resume;
@@ -511,7 +574,7 @@ const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform 
 if (ios && !navigator.standalone) $('install').hidden = false;
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 // small hook for automated play-testing: open index.html#test
-if (location.hash === '#test') window.smash27 = { step, smash, snap, start, nextPlay, get: () => ({ state, run, defs, g, HALF }) };
+if (location.hash === '#test') window.smash27 = { step, smash, hurdle, stiffArm, dive, draw, snap, start, nextPlay, get: () => ({ state, run, defs, g, HALF }) };
 requestAnimationFrame(frame);
 })();
 </script>

@@ -5,11 +5,14 @@ Notorious Football League
 
 ## Play
 - **Drag** to cut left and right
-- **Flick up** or **tap** to smash through a tackler
-- **Dodge a dive** to refill the smash meter
+- **Hurdle** (button or flick up): leap a diving tackler. Some defenders stay on their feet and catch you.
+- **Stiff arm** (button): shove one tackler away. Big defenders run through it.
+- **Smash** (button or tap): flatten anyone. Uses one bar of the meter.
+- **Dive** (button or flick down): lunge a few extra yards, which ends the play.
+- Dodging or hurdling a diving tackler refills the smash meter
 - Four downs to gain ten yards. Each touchdown brings a tougher team.
 
-Keyboard: arrow keys to move, Space to snap and smash, P to pause.
+Keyboard: left and right to move, Up to hurdle, Down to dive, F to stiff arm, Space to snap and smash, P to pause.
 
 ## Put it on an iPhone
 1. Open the game's GitHub Pages address in Safari.

@@ -9,7 +9,7 @@ Notorious Football League
 - **Stiff arm** (button): shove one tackler away. Big defenders run through it.
 - **Smash** (button or tap): flatten anyone. Uses one bar of the meter.
 - **Dive** (button or flick down): lunge a few extra yards, which ends the play.
-- **Sideline hits**: stay near the sideline and a defender marked with a red ! lines you up. Cut inside or hurdle and he flies past, bowling over his own bench. Get caught and you're the bowling ball.
+- **Sideline hits**: stay near the sideline and a defender marked with a red ! lines you up. Cut inside or hurdle and he flies past, bowling over his own bench. Get caught and you're the bowling ball. About one in four of those hits cause a fumble, which ends the game, and tougher teams force more.
 - Dodging or hurdling a diving tackler refills the smash meter
 - Four downs to gain ten yards. Each touchdown brings a tougher team.
 

@@ -106,6 +106,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
   </dl>
   <p>Pick a play, then tap the field to snap. On a pass, tap an open receiver to throw.</p>
   <button id="play">Kick off</button>
+  <p class="dim">Version 6</p>
   <p class="dim" id="install" hidden>Want it on your Home Screen? In Safari tap Share, then Add to Home Screen.</p>
 </section>
 
@@ -853,7 +854,7 @@ addEventListener('resize', resize); resize(); showMute();
 newGame(); say(''); state = 'title'; g.los = 25; drawBook(); ui();
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if (ios && !navigator.standalone) $('install').hidden = false;
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 // small hook for automated play-testing: open index.html#test
 if (location.hash === '#test') window.smash27 = { step, smash, hurdle, stiffArm, dive, draw, choose, throwTo, tuck, openness, peek: () => ({ mode, wrs, pass, crew }), snap, start, nextPlay, get: () => ({ state, run, defs, g, HALF }) };
 requestAnimationFrame(frame);

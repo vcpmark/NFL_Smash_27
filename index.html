@@ -67,6 +67,7 @@ h2{font-size:clamp(44px,14vw,72px)}
 .panel button{font:inherit;font-size:26px;font-weight:900;border:0;padding:16px;border-radius:12px;background:var(--hot);color:#1b0a05}
 .panel button:active{transform:translateY(2px)}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.panel .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}.panel .duo button{font-size:20px;padding:13px 6px;background:#f6efe022;color:var(--bone)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .stats b{display:block;font-size:34px;line-height:1}
 .stats span{color:var(--dim);font-size:16px}
@@ -106,13 +107,15 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
   </dl>
   <p>Pick a play, then tap the field to snap. On a pass, tap an open receiver to throw.</p>
   <button id="play">Kick off</button>
-  <p class="dim">Version 6</p>
+  <div class="duo"><button data-arcade="games">All games</button><button data-arcade="math">Math bonus</button></div>
+  <p class="dim">Version 7</p>
   <p class="dim" id="install" hidden>Want it on your Home Screen? In Safari tap Share, then Add to Home Screen.</p>
 </section>
 
 <section class="panel" id="paused" hidden>
   <h2>Time out</h2>
   <button id="resume">Back to the game</button>
+  <div class="duo"><button data-arcade="games">All games</button><button data-arcade="math">Math bonus</button></div>
 </section>
 
 <section class="panel" id="over" hidden>
@@ -124,8 +127,10 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
     <div><b id="sSm"></b><span>smashes</span></div>
   </div>
   <button id="again">Run it back</button>
+  <div class="duo"><button data-arcade="games">All games</button><button data-arcade="math">Math bonus</button></div>
 </section>
 
+<script src="arcade.js"></script>
 <script>
 (() => {
 'use strict';
@@ -829,13 +834,24 @@ addEventListener('keyup', e => keys[e.key] = false);
 document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('gesturestart', e => e.preventDefault());
 
-function start() { initAudio(); for (const p of ['title', 'over', 'paused']) $(p).hidden = true; $('hud').hidden = false; document.activeElement?.blur(); newGame(); }
+function start() { initAudio(); for (const p of ['title', 'over', 'paused']) $(p).hidden = true; $('hud').hidden = false; document.activeElement?.blur(); newGame(); if (window.Arcade?.claim()) mathBonus(); }
 function pause() { if (!['live', 'ready', 'dead', 'td'].includes(state)) return; prev = [state, stateT]; state = 'paused'; ptr = null; $('call').hidden = true; $('paused').hidden = false; if (ac) ac.suspend(); }
 function resume() { [state, stateT] = prev; $('call').hidden = false; $('paused').hidden = true; document.activeElement?.blur(); initAudio(); }
 $('play').onclick = $('again').onclick = start; $('pause').onclick = pause; $('resume').onclick = resume;
 function showMute() { $('waves').setAttribute('d', muted ? 'M17 9l5 6M22 9l-5 6' : 'M17 9q2 3 0 6'); $('mute').setAttribute('aria-pressed', !muted); }
 $('mute').onclick = () => { muted = !muted; store.set('muted', muted); if (master) master.gain.value = muted ? 0 : .8; showMute(); document.activeElement?.blur(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+/* ---------- game shelf, math bonus, screen breaks (arcade.js) ---------- */
+function mathBonus() { g.charge = 3; g.score += 250; hud(); }
+document.querySelectorAll('[data-arcade]').forEach(b => b.onclick = () => window.Arcade?.[b.dataset.arcade]());
+window.Arcade?.init({
+  id: 'smash', bonus: 'a full smash meter and 250 points', muted: () => muted,
+  safe: () => ['title', 'ready', 'over', 'paused'].includes(state),
+  pause() { const was = state; pause(); if (state === was) return false; $('paused').hidden = true; return true; },
+  resume,
+  reward() { if (state === 'title' || state === 'over') return false; mathBonus(); }
+});
 
 /* ---------- loop ---------- */
 let last = 0;

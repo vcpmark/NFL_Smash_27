@@ -4,7 +4,7 @@
   "description": "One-thumb arcade football. Juke, smash, score.",
   "id": "./",
   "start_url": "./",
-  "scope": "./",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#16122b",

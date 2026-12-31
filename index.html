@@ -107,15 +107,15 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
   </dl>
   <p>Pick a play, then tap the field to snap. On a pass, tap an open receiver to throw.</p>
   <button id="play">Kick off</button>
-  <div class="duo"><button data-arcade="games">All games</button><button data-arcade="math">Math bonus</button></div>
-  <p class="dim">Version 7</p>
+  <div class="duo"><button data-arcade="games">All games</button><button data-arcade="learn">Upgrades</button></div>
+  <p class="dim">Version 8</p>
   <p class="dim" id="install" hidden>Want it on your Home Screen? In Safari tap Share, then Add to Home Screen.</p>
 </section>
 
 <section class="panel" id="paused" hidden>
   <h2>Time out</h2>
   <button id="resume">Back to the game</button>
-  <div class="duo"><button data-arcade="games">All games</button><button data-arcade="math">Math bonus</button></div>
+  <div class="duo"><button data-arcade="games">All games</button><button data-arcade="learn">Upgrades</button></div>
 </section>
 
 <section class="panel" id="over" hidden>
@@ -127,7 +127,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
     <div><b id="sSm"></b><span>smashes</span></div>
   </div>
   <button id="again">Run it back</button>
-  <div class="duo"><button data-arcade="games">All games</button><button data-arcade="math">Math bonus</button></div>
+  <div class="duo"><button data-arcade="games">All games</button><button data-arcade="learn">Upgrades</button></div>
 </section>
 
 <script src="arcade.js"></script>
@@ -370,12 +370,12 @@ const AIR = .62, STIFF = .5, HURDLE_CD = 1.3, STIFF_CD = 2.4;
 const busy = () => mode !== 'run' || state !== 'live' || run.air > 0 || run.dove > 0;
 function hurdle() {
   if (busy() || run.hurdleCd > 0 || run.smash > 0) return;
-  run.air = AIR; run.hurdleCd = HURDLE_CD; run.stiff = 0; for (const d of defs) d.wise = undefined; sfx.hop();
+  run.air = AIR; run.hurdleCd = HURDLE_CD * (1 - up.moves * .08); run.stiff = 0; for (const d of defs) d.wise = undefined; sfx.hop();
 }
 function stiffArm() {
   if (busy() || run.stiffCd > 0 || run.smash > 0) return;
   let m = null, md = 9; for (const d of defs) if (!d.down && !d.held && d.y > run.y - 1) { const q = Math.hypot(d.x - run.x, d.y - run.y); if (q < md) { md = q; m = d; } }
-  run.side = m && m.x < run.x ? -1 : 1; run.stiff = STIFF; run.stiffCd = STIFF_CD; sfx.dash();
+  run.side = m && m.x < run.x ? -1 : 1; run.stiff = STIFF; run.stiffCd = STIFF_CD * (1 - up.moves * .08); sfx.dash();
 }
 function dive() {
   if (busy()) return;
@@ -385,7 +385,7 @@ const height = () => run.air > 0 ? Math.sin((1 - run.air / AIR) * Math.PI) * 1.7
 function smash() {
   if (busy() || run.smash > 0) return;
   if (g.charge < .999) { tag('Meter empty', run.x, run.y, '#f6efe0'); return; }
-  g.charge -= 1; run.smash = .55; run.stiff = 0; sfx.dash();
+  g.charge -= 1; run.smash = .55 + up.power * .05; run.stiff = 0; sfx.dash();
 }
 function snap() {
   const p = call(); say(''); setState('live'); sfx.hut();
@@ -415,8 +415,20 @@ function endPlay(kind) {
   hud();
 }
 function nextPlay() {
-  if (state === 'td') { g.level++; g.los = 25; g.first = 35; g.down = 1; g.charge = Math.min(3, g.charge + 1); setup(); say(team().name, 'Pick a play, tap the field to snap'); }
-  else if (g.lost) gameOver(); else setup();
+  if (state === 'td') return learnStop('Touchdown! Power up', nextDrive);
+  if (g.lost) {
+    if (g.saved || !window.Arcade) return gameOver();
+    g.saved = true;                      // one second chance a game
+    return Arcade.rescue({ title: 'Keep the ball?', line: 'Answer 3 questions and your drive goes on with a fresh first down.', no: 'End the game' }, ok => {
+      if (!ok) return gameOver();
+      Object.assign(g, { lost: false, fumble: false, picked: false, down: 1, first: Math.min(100, g.los + 10) }); setup();
+    });
+  }
+  setup();
+}
+function nextDrive(won) {
+  g.level++; g.los = 25; g.first = 35; g.down = 1; g.charge = Math.min(3, g.charge + 1); setup(); say(team().name, 'Pick a play, tap the field to snap');
+  if (won) { g.charge = Math.min(3, g.charge + won); hud(); }
 }
 function gameOver() {
   setState('over'); say(''); sfx.over();
@@ -449,7 +461,7 @@ function step(dt) {
     run.air = Math.max(0, run.air - dt); run.stiff = Math.max(0, run.stiff - dt);
     run.hurdleCd = Math.max(0, run.hurdleCd - dt); run.stiffCd = Math.max(0, run.stiffCd - dt);
     if (run.dove > 0 && state === 'live') { run.dove -= dt; if (run.dove <= 0) { run.dove = .001; run.y = Math.max(run.y, 0); return endPlay(run.y >= 100 ? 'td' : 'dive'); } }
-    const pace = (run.smash > 0 || run.dove > 0 ? 13 : run.stiff > 0 ? 7.8 : run.slow > 0 ? 5.5 : 8.8) * ease;
+    const pace = (run.smash > 0 || run.dove > 0 ? 13 : run.stiff > 0 ? 7.8 : run.slow > 0 ? 5.5 : 8.8 + up.legs * .16) * ease;
     run.guard = Math.max(0, (run.guard || 0) - dt);
     if (mode === 'pass' && state === 'live') { run.vy = clamp((g.los - (call().pa ? 7.5 : 7) - run.y) * 6, -9, 9); if (want !== null && stateT >= call().drop) throwTo(want); }
     else run.vy += clamp(pace - run.vy, -40 * dt, (run.smash > 0 || run.dove > 0 ? 60 : 18) * dt);
@@ -837,12 +849,15 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 function start() { initAudio(); for (const p of ['title', 'over', 'paused']) $(p).hidden = true; $('hud').hidden = false; document.activeElement?.blur(); newGame(); if (window.Arcade?.claim()) mathBonus(); }
 function pause() { if (!['live', 'ready', 'dead', 'td'].includes(state)) return; prev = [state, stateT]; state = 'paused'; ptr = null; $('call').hidden = true; $('paused').hidden = false; if (ac) ac.suspend(); }
 function resume() { [state, stateT] = prev; $('call').hidden = false; $('paused').hidden = true; document.activeElement?.blur(); initAudio(); }
-$('play').onclick = $('again').onclick = start; $('pause').onclick = pause; $('resume').onclick = resume;
+$('play').onclick = $('again').onclick = () => { initAudio(); learnStop('Warm up before kickoff', won => { start(); if (won) { g.charge = Math.min(3, g.charge + won / 2); hud(); } }); }; $('pause').onclick = pause; $('resume').onclick = resume;
 function showMute() { $('waves').setAttribute('d', muted ? 'M17 9l5 6M22 9l-5 6' : 'M17 9q2 3 0 6'); $('mute').setAttribute('aria-pressed', !muted); }
 $('mute').onclick = () => { muted = !muted; store.set('muted', muted); if (master) master.gain.value = muted ? 0 : .8; showMute(); document.activeElement?.blur(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 /* ---------- game shelf, math bonus, screen breaks (arcade.js) ---------- */
+const up = { legs: 0, moves: 0, power: 0 };                  // upgrades earned by learning
+const upgraded = () => { for (const k in up) up[k] = window.Arcade?.level(k) || 0; };
+function learnStop(title, done) { window.Arcade ? Arcade.moment(title, done) : done(0); }
 function mathBonus() { g.charge = 3; g.score += 250; hud(); }
 document.querySelectorAll('[data-arcade]').forEach(b => b.onclick = () => window.Arcade?.[b.dataset.arcade]());
 window.Arcade?.init({
@@ -850,8 +865,14 @@ window.Arcade?.init({
   safe: () => ['title', 'ready', 'over', 'paused'].includes(state),
   pause() { const was = state; pause(); if (state === was) return false; $('paused').hidden = true; return true; },
   resume,
-  reward() { if (state === 'title' || state === 'over') return false; mathBonus(); }
+  reward() { if (state === 'title' || state === 'over') return false; mathBonus(); },
+  upgraded,
+  upgrades: [
+    { id: 'legs', name: 'Fast legs', line: 'Run a little faster' },
+    { id: 'moves', name: 'Quick moves', line: 'Hurdle and stiff arm come back sooner' },
+    { id: 'power', name: 'Big smash', line: 'Smashes last longer' }]
 });
+upgraded();
 
 /* ---------- loop ---------- */
 let last = 0;

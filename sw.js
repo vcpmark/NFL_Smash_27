@@ -1,5 +1,5 @@
 // Network first, so updates show up right away; cached copy when offline.
-const CACHE = 'smash27-v7';
+const CACHE = 'smash27-v8';
 const FILES = ['./', 'index.html', 'arcade.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
